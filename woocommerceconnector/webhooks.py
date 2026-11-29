@@ -16,7 +16,7 @@ def woocommerce_webhook(f):
 		secret = str(secret)
 		hash = hmac.new(secret, body, hashlib.sha256)
 		hmac_calculated = base64.b64encode(hash.digest())
-		return hmac_calculated == hmac_to_verify
+		return bool(hmac_to_verify) and hmac.compare_digest(hmac_calculated, hmac_to_verify)
 
 	@wraps(f)
 	def wrapper(*args, **kwargs):
@@ -29,7 +29,10 @@ def woocommerce_webhook(f):
 			raise ValidationError()
 
 		# Verify the HMAC.
-		if not _hmac_is_valid(frappe.local.request.get_data(), get_woocommerce_settings().password, webhook_hmac):
+		secret = get_woocommerce_settings().get("api_secret")
+		if not secret:
+			raise AuthenticationError()
+		if not _hmac_is_valid(frappe.local.request.get_data(), secret, webhook_hmac):
 			raise AuthenticationError()
 
 			# Otherwise, set properties on the request object and return.
