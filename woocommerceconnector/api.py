@@ -12,13 +12,13 @@ from .sync_products import sync_products, update_item_stock_qty
 from .utils import disable_woocommerce_sync_on_exception, make_woocommerce_log
 from frappe.utils.background_jobs import enqueue
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def check_hourly_sync():
     woocommerce_settings = frappe.get_doc("WooCommerce Config")
     if woocommerce_settings.hourly_sync == 1:
         sync_woocommerce()
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def sync_woocommerce():
     """Enqueue longjob for syncing woocommerce"""
     woocommerce_settings = frappe.get_doc("WooCommerce Config")
@@ -32,7 +32,7 @@ def sync_woocommerce():
     enqueue("woocommerceconnector.api.sync_woocommerce_resources", queue='long', timeout=timeout)
     frappe.msgprint(_("Queued for syncing. It may take a few minutes to an hour if this is your first sync."))
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def sync_woocommerce_resources():
     woocommerce_settings = frappe.get_doc("WooCommerce Config")
 
@@ -88,7 +88,7 @@ def validate_woocommerce_settings(woocommerce_settings):
     except woocommerceError:
         disable_woocommerce_sync_on_exception()
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def get_log_status():
     log = frappe.db.sql("""select name, status from `tabwoocommerce Log` 
         order by modified desc limit 1""", as_dict=1)
@@ -109,8 +109,10 @@ def get_log_status():
             "alert_class": alert_class
         }
         
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def sync_woocommerce_ids():
     "Enqueue longjob for syncing woocommerce"
+    if "System Manager" not in frappe.get_roles():      # skip for non-System Managers
+        return
     enqueue("woocommerceconnector.sync_products.add_w_id_to_erp", queue='long', timeout=1500)
     frappe.msgprint(_("Queued for syncing. It may take a few minutes to an hour if this is your first sync."))

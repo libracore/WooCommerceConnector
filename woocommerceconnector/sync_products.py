@@ -810,16 +810,29 @@ def add_w_id_to_erp():
     make_woocommerce_log(title="Syncing IDs", status="Started", method="add_w_id_to_erp", message='Item: {0}'.format(woo_items),
         request_data={}, exception=True)
     for woocommerce_item in woo_items:
-        update_item = """UPDATE `tabItem`
-            SET `woocommerce_product_id` = '{0}'
-            WHERE `barcode` = '{1}';""".format(woocommerce_item.get("id"), woocommerce_item.get("sku"))
-        frappe.db.sql(update_item)
+        frappe.db.sql("""
+            UPDATE `tabItem`
+            SET `woocommerce_product_id` = %(id)s
+            WHERE `barcode` = %(sku)s);""",
+            {
+                'id': woocommerce_item.get("id"),
+                'sku': woocommerce_item.get("sku")
+            }
+        )
         frappe.db.commit()
         for woocommerce_variant in get_woocommerce_item_variants(woocommerce_item.get("id")):
-            update_variant = """UPDATE `tabItem`
-                SET `woocommerce_variant_id` = '{0}', `woocommerce_product_id` = '{1}'
-                WHERE `barcode` = '{2}';""".format(woocommerce_variant.get("id"), woocommerce_item.get("id"), woocommerce_variant.get("sku"))
-            frappe.db.sql(update_variant)
+            frappe.db.sql("""
+                UPDATE `tabItem`
+                SET 
+                    `woocommerce_variant_id` = %(variant_id)s, 
+                    `woocommerce_product_id` = %(id)s
+                WHERE `barcode` = %(sku)s;"""
+                {
+                    'variant_id': woocommerce_variant.get("id"),
+                    'id': woocommerce_item.get("id"),
+                    'sku': woocommerce_variant.get("sku")
+                }
+            )
             frappe.db.commit()
     make_woocommerce_log(title="IDs synced", status="Success", method="add_w_id_to_erp", message={},
         request_data={}, exception=True)
@@ -833,14 +846,14 @@ def rewrite_stock_uom_from_wc_unit():
           (SELECT `tabItem Variant Attribute`.`attribute_value` 
            FROM `tabItem Variant Attribute` 
            WHERE `tabItem Variant Attribute`.`parent` = `tabItem`.`name` 
-             AND `tabItem Variant Attribute`.`attribute` = "{unit}") AS `unit` 
+             AND `tabItem Variant Attribute`.`attribute` = %(unit)s) AS `unit` 
         FROM `tabItem`
         ) AS `raw`
         WHERE 
           `raw`.`unit` IS NOT NULL
-          AND `raw`.`stock_uom` != `raw`.`unit`;""".format(unit=woocommerce_settings.attribute_for_uom)
+          AND `raw`.`stock_uom` != `raw`.`unit`;"""
     # get all items that have different WC unit from stock_uom      
-    different_unit_items = frappe.db.sql(sql_query, as_dict=True)
+    different_unit_items = frappe.db.sql(sql_query, {'unit': woocommerce_settings.attribute_for_uom}, as_dict=True)
     # if there are items, rewrite them
     if len(different_unit_items) > 0:
         # loop through items
